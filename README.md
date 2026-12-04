@@ -83,11 +83,12 @@ The installer and checksum are generated in the `dist` folder.
 - No download scheduler
 - The UI uses a stock tray icon and no custom title bar
 - Direct links that need a login, special headers or cookies are not supported
+- Audible product links can open a Spotify audiobook search, but FlowGet does not download DRM-protected audiobooks
 - Early release: the UI has had limited testing, so expect rough edges
 
 ## Responsible Use
 
-Only download content you own or have permission to download. Respect the terms of service of the websites you use. DRM-protected services such as Spotify are not supported, and FlowGet does not support circumventing DRM.
+Only download content you own or have permission to download. Respect the terms of service of the websites you use. DRM-protected services such as Spotify and Audible are not supported, and FlowGet does not support circumventing DRM.
 
 ## Third-Party Software
 

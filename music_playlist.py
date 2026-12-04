@@ -4,16 +4,37 @@ No extra dependencies (stdlib only). Neither service lets you download audio dir
 playlist page is read to get the track list, and each track is then fetched through yt-dlp as a
 "ytsearch1:Artist - Title" query. Files go into a folder named after the playlist.
 """
-import re, json, html, urllib.request
+import re, json, html, urllib.parse, urllib.request
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/124.0 Safari/537.36")
 SPOTIFY_RE = re.compile(r"open\.spotify\.com/(?:intl-[a-z-]+/)?(playlist|album)/([A-Za-z0-9]+)", re.I)
 APPLE_RE = re.compile(r"music\.apple\.com/[a-z]{2}/(playlist|album)/", re.I)
+AUDIBLE_RE = re.compile(r"(?:^|\.)audible\.com$", re.I)
 
 
 def is_music_link(url):
     return bool(SPOTIFY_RE.search(url) or APPLE_RE.search(url))
+
+
+def audible_book_search(url):
+    """Return a title and official Spotify catalog search URL for an Audible product link."""
+    try:
+        parsed = urllib.parse.urlparse(url)
+        host = parsed.hostname or ""
+    except ValueError:
+        return None
+    if not AUDIBLE_RE.search(host):
+        return None
+    parts = [urllib.parse.unquote(part) for part in parsed.path.split("/") if part]
+    if len(parts) < 2 or parts[0].lower() != "pd":
+        return None
+    title = re.sub(r"-audiobook$", "", parts[1], flags=re.I)
+    title = re.sub(r"[-_]+", " ", title).strip()
+    if not title:
+        return None
+    search_url = "https://open.spotify.com/search/" + urllib.parse.quote(title, safe="")
+    return title, search_url
 
 
 def safe_folder_name(name, fallback="Playlist"):

@@ -1,9 +1,9 @@
 """FlowGet - glassmorphism UI (PySide6). Download logic lives in engine.py."""
 import os, sys, base64, ctypes, tempfile, subprocess, threading, urllib.parse
 from ctypes import c_int, c_uint, c_void_p, c_size_t, Structure, wintypes
-from PySide6.QtCore import Qt, QTimer, Signal, QSize, QEvent, QByteArray, QLockFile
+from PySide6.QtCore import Qt, QTimer, Signal, QSize, QEvent, QByteArray, QLockFile, QUrl
 from PySide6.QtGui import (QPainter, QPen, QLinearGradient, QRadialGradient, QColor, QIcon, QPixmap, QCursor,
-                           QShortcut, QKeySequence)
+                           QShortcut, QKeySequence, QDesktopServices)
 from PySide6.QtWidgets import (QApplication, QWidget, QDialog, QDialogButtonBox, QVBoxLayout, QHBoxLayout,
                                QFormLayout, QGridLayout, QLabel, QPlainTextEdit, QComboBox, QLineEdit, QPushButton,
                                QListWidget, QListWidgetItem, QFileDialog, QMessageBox, QFrame, QProgressBar,
@@ -779,6 +779,20 @@ class Main(QWidget):
             s.sig_msg.emit("Reading playlist...")
             for u in music:
                 threading.Thread(target=s._read_music, args=(u,), daemon=True).start()
+        audible = [(u, MP.audible_book_search(u)) for u in links]
+        audible = [(u, lookup) for u, lookup in audible if lookup]
+        if audible:
+            audible_urls = {u for u, _ in audible}
+            links = [u for u in links if u not in audible_urls]
+            for u, (title, search_url) in audible:
+                box = QMessageBox(s)
+                box.setWindowTitle("Audible audiobook")
+                box.setText(f"FlowGet can't download DRM-protected audiobooks.\n\nSearch Spotify's audiobook catalog for “{title}”?")
+                find = box.addButton("Search Spotify", QMessageBox.ButtonRole.AcceptRole)
+                box.addButton(QMessageBox.StandardButton.Cancel)
+                box.exec()
+                if box.clickedButton() == find and not QDesktopServices.openUrl(QUrl(search_url)):
+                    s.sig_msg.emit("Could not open the Spotify catalog search.")
         if not links:
             pass
         elif s.playlist.isChecked() and s.kind.currentText() != "Direct file":

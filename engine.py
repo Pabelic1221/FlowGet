@@ -578,6 +578,16 @@ def media_cmd(t, extra=()):
     return cmd
 
 
+def media_error(url, error):
+    try:
+        host = (urllib.parse.urlparse(url).hostname or "").lower()
+    except ValueError:
+        host = ""
+    if (host == "audible.com" or host.endswith(".audible.com")) and "unsupported url" in error.lower():
+        return "Audible links aren't supported. FlowGet can't download DRM-protected audiobooks; use the Audible app."
+    return error
+
+
 def run_media(t, extra=()):
     tools_ready.wait()
     if not os.path.exists(YTDLP):
@@ -636,7 +646,7 @@ def run_media(t, extra=()):
             return run_media(t, ["--impersonate", "chrome"])
         if extra and "mpersonat" in err:
             err = "HTTP 403 and browser impersonation is unavailable - update yt-dlp (Updates) or set cookies to Firefox"
-        t.status, t.err = "Error", err
+        t.status, t.err = "Error", media_error(t.url, err)
 
 
 def fetch_playlist(url):

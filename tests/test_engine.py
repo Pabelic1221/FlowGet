@@ -7,6 +7,7 @@ TMP = tempfile.mkdtemp(prefix="flowget-test-")
 os.environ["LOCALAPPDATA"] = TMP                                    # keep test settings/queue away from the real ones
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import engine as E
+import music_playlist as MP
 
 PAYLOAD = os.urandom(24 * 1024 * 1024); WANT = hashlib.sha256(PAYLOAD).hexdigest()
 STATE = {"etag": '"v1"', "plain_hits": 0, "conn": 0, "peak": 0}; LOCK = threading.Lock()
@@ -87,6 +88,13 @@ names = sorted(os.listdir(os.path.join(OUT, "6"))); res.append(ok(f"6 same-name 
 # 7) names + URLs
 res.append(ok("7 reserved/odd names", E.safe_name("CON.txt") == "_CON.txt" and E.safe_name("a/b:c?.zip") == "a_b_c_.zip" and E.safe_name("..") == "" and E.safe_name("nul") == "_nul"))
 res.append(ok("7b URL validation", all(E.valid_url(u) for u in ("https://a.com/x", "http://h:8/p?q=1")) and not any(E.valid_url(u) for u in ("-o /etc/x", "file:///c:/x", "javascript:1", "http://", "https://a b.com", "ftp://a.com/x"))))
+audible_error = E.media_error("https://www.audible.com/pd/example/B0FTBK545H", "ERROR: Unsupported URL")
+res.append(ok("7c Audible unsupported URL explains DRM limitation", "can't download DRM-protected audiobooks" in audible_error and
+              E.media_error("https://example.com/video", "ERROR: Unsupported URL") == "ERROR: Unsupported URL"))
+audible_lookup = MP.audible_book_search("https://www.audible.com/pd/The-Calamity-Club-Audiobook/B0FTBK545H")
+res.append(ok("7d Audible link finds a Spotify catalog search by book title", audible_lookup == (
+    "The Calamity Club", "https://open.spotify.com/search/The%20Calamity%20Club") and
+    MP.audible_book_search("https://example.com/pd/The-Calamity-Club-Audiobook/B0FTBK545H") is None))
 
 # 8) corrupt files are preserved, bad entries skipped
 open(E.QUEUE_FILE, "w").write("{not json"); r = E.load_queue()
