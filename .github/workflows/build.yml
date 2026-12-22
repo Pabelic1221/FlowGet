@@ -54,9 +54,22 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python -c "import engine, app, icon_data; assert icon_data.ICONS; print('imports ok', engine.VERSION)"
 
-      - name: Build exe
-        run: python -m PyInstaller --noconfirm --onefile --windowed --noupx --name FlowGet --icon "${{ env.ICODIR }}/icon.ico" app.py
+      - name: Verify torrent engine
+        run: python -c "import libtorrent as lt; print('Libtorrent:', lt.__version__)"
 
+      - name: Build exe
+        run: >
+          python -m PyInstaller
+          --noconfirm
+          --onefile
+          --windowed
+          --noupx
+          --name FlowGet
+          --icon "${{ env.ICODIR }}/icon.ico"
+          --hidden-import=libtorrent
+          --collect-all libtorrent
+          app.py
+          
       - name: Build installer
         run: |
           choco install innosetup -y --no-progress

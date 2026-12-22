@@ -234,11 +234,13 @@ class DownloadCard(Card):
         lay = QVBoxLayout(s); lay.setContentsMargins(16, 12, 16, 10); lay.setSpacing(6)
         row = QHBoxLayout()
         s.name = QLabel(); s.name.setStyleSheet("font-weight:600; font-size:14px;")
+        s.name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         s.state = QLabel(); s.state.setAlignment(Qt.AlignmentFlag.AlignRight)
         row.addWidget(s.name, 1); row.addWidget(s.state)
         s.bar = QProgressBar(); s.bar.setRange(0, 1000); s.bar.setTextVisible(False); s.bar.setFixedHeight(8)
         bottom = QHBoxLayout(); bottom.setSpacing(6)
-        s.meta = QLabel(); s.meta.setObjectName("muted")
+        s.meta = QLabel(); s.meta.setObjectName("muted"); s.meta.setWordWrap(True)
+        s.meta.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         s.act = QPushButton(); s.act.setObjectName("mini"); s.act.clicked.connect(s.primary)
         s.fol = QPushButton("Folder"); s.fol.setObjectName("mini")
         s.fol.setToolTip("Show in folder"); s.fol.clicked.connect(lambda: s.on_folder(s.task))
@@ -272,14 +274,16 @@ class DownloadCard(Card):
         if sig == s._sig:
             return                                                 # nothing changed: skip the repaint
         s._sig = sig
-        s.name.setText(name); s.bar.setValue(int(pct * 1000))
+        s.name.setText(name); s.name.setToolTip(t.name)
+        s.name.setTextFormat(Qt.TextFormat.PlainText)
+        s.bar.setValue(int(pct * 1000))
         s.state.setStyleSheet(f"color:{col}; font-size:12px;"); s.state.setText(t.status)
         s.meta.setText(meta); s.act.setText(label)
 
 
 class SettingsDialog(QDialog):
     def __init__(s, parent):
-        super().__init__(parent); s.setWindowTitle("Settings"); s.setMinimumWidth(480)
+        super().__init__(parent); s.setWindowTitle("Settings"); s.setMinimumSize(520, 420); s.resize(620, 620)
         st = E.settings
         f = QFormLayout(s); f.setContentsMargins(20, 18, 20, 18); f.setVerticalSpacing(12)
         s.maxc = QSpinBox(); s.maxc.setRange(1, 16); s.maxc.setValue(st["max_concurrent"])
@@ -350,7 +354,7 @@ class ComponentsDialog(QDialog):
 
     def __init__(s, parent):
         super().__init__(parent); s.main = parent; s._note = ""; s.cells = []
-        s.setWindowTitle("Updates & components"); s.setMinimumWidth(720)
+        s.setWindowTitle("Updates & components"); s.setMinimumSize(620, 380); s.resize(760, 520)
         lay = QVBoxLayout(s); lay.setContentsMargins(20, 18, 20, 16); lay.setSpacing(12)
         s.grid = QGridLayout(); s.grid.setHorizontalSpacing(22); s.grid.setVerticalSpacing(12)
         for c, h in enumerate(("Component", "Installed", "Latest", "")):
@@ -416,9 +420,10 @@ class ComponentsDialog(QDialog):
 
 class PlaylistDialog(QDialog):
     def __init__(s, parent, title, items):
-        super().__init__(parent); s.setWindowTitle("Choose items"); s.resize(580, 540)
+        super().__init__(parent); s.setWindowTitle("Choose items"); s.setMinimumSize(480, 420); s.resize(680, 600)
         lay = QVBoxLayout(s); lay.setContentsMargins(18, 16, 18, 16); lay.setSpacing(10)
-        lay.addWidget(QLabel(f"{title or 'Playlist'}  -  {len(items)} items"))
+        heading = QLabel(f"{title or 'Playlist'}  -  {len(items)} items")
+        heading.setWordWrap(True); lay.addWidget(heading)
         s.list = QListWidget(); s.list.setObjectName("plist")
         for name, url in items:
             it = QListWidgetItem(name)
@@ -459,9 +464,9 @@ class Main(QWidget):
         s._frameless = sys.platform == "win32"
         if s._frameless:
             s.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
-        s.setWindowTitle(f"{E.APP_NAME} {E.VERSION}"); s.resize(1020, 720); s.setMinimumSize(780, 560)
+        s.setWindowTitle(f"{E.APP_NAME} {E.VERSION}"); s.resize(1020, 720); s.setMinimumSize(640, 480)
         s.setAcceptDrops(True)
-        if E.settings.get("geometry"):                                # remember window size and position
+        if E.settings.get("geometry"):
             try: s.restoreGeometry(QByteArray.fromBase64(E.settings["geometry"].encode()))
             except Exception: pass
         s.blur = False; s._blurred = False; s.dark = True; s.rows = []; s._quitting = False; s._lastclip = ""
@@ -504,7 +509,8 @@ class Main(QWidget):
         content.addLayout(head)
 
         add = Card(); al = QVBoxLayout(add); al.setContentsMargins(16, 14, 16, 14); al.setSpacing(10)
-        s.txt = QPlainTextEdit(); s.txt.setFixedHeight(84)
+        s.txt = QPlainTextEdit(); s.txt.setMinimumHeight(84); s.txt.setMaximumHeight(180)
+        s.txt.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         s.txt.setPlaceholderText("Paste one or more links - one per line (files, YouTube, audio, video, magnet links, .torrent...)")
         al.addWidget(s.txt)
         opts = QHBoxLayout(); opts.setSpacing(8)
@@ -517,7 +523,7 @@ class Main(QWidget):
         opts.addWidget(s.kind); opts.addWidget(s.quality); opts.addWidget(s.fmt); opts.addWidget(s.playlist)
         opts.addStretch(1); al.addLayout(opts)
         dest = QHBoxLayout(); dest.setSpacing(8)
-        s.folder = QLineEdit(E.settings["folder"])
+        s.folder = QLineEdit(E.settings["folder"]); s.folder.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         br = QPushButton("Browse"); br.clicked.connect(s.browse)
         tb = QPushButton(".torrent"); tb.setToolTip("Add one or more .torrent files from your PC"); tb.clicked.connect(s.pick_torrent)
         go = QPushButton("Add downloads"); go.setObjectName("accent"); go.clicked.connect(s.add_urls)
@@ -568,7 +574,7 @@ class Main(QWidget):
         s.tray.activated.connect(lambda r: s.show_normal() if r == QSystemTrayIcon.ActivationReason.Trigger else None)
         if s.tray_ok: s.tray.show()
 
-        s.sig_msg.connect(s.status.setText); s.sig_components.connect(s.on_components)
+        s.sig_msg.connect(s.set_status); s.sig_components.connect(s.on_components)
         s.sig_playlist.connect(s.on_playlist); s.sig_music.connect(s.on_music); s.sig_quit.connect(s.quit_app)
         QApplication.clipboard().dataChanged.connect(s.on_clip)
 
@@ -641,6 +647,28 @@ class Main(QWidget):
         super().changeEvent(e)
         if e.type() == QEvent.Type.WindowStateChange:
             s.update_window_controls()
+
+    def resizeEvent(s, e):
+        super().resizeEvent(e)
+        if hasattr(s, "status"):
+            s._elide_status()
+        if hasattr(s, "rows"):
+            for _, item, card in s.rows:
+                hint = card.sizeHint()
+                item.setSizeHint(QSize(max(112, hint.width()), max(112, hint.height())))
+
+    def set_status(s, text):
+        s._status_full = text
+        s._elide_status()
+
+    def _elide_status(s):
+        if not hasattr(s, "status"):
+            return
+        text = getattr(s, "_status_full", s.status.text())
+        width = max(40, s.status.width())
+        metrics = s.status.fontMetrics()
+        s.status.setToolTip(text)
+        s.status.setText(metrics.elidedText(text, Qt.TextElideMode.ElideRight, width))
 
     def nativeEvent(s, event_type, message):
         if s._frameless:
@@ -846,8 +874,10 @@ class Main(QWidget):
         s.sig_msg.emit(f"Added {len(chosen)} item(s)")
 
     def add_task(s, task):
-        item = QListWidgetItem(); item.setSizeHint(QSize(0, 112))
+        item = QListWidgetItem()
         card = DownloadCard(task, s.open_task, s.reveal_task)
+        hint = card.sizeHint()
+        item.setSizeHint(QSize(max(112, hint.width()), max(112, hint.height())))
         s.list.addItem(item); s.list.setItemWidget(item, card)
         s.rows.append((task, item, card)); s.refresh_empty()
 
@@ -906,7 +936,7 @@ class Main(QWidget):
 
     def tick(s):
         cap = E.get_int("max_concurrent", 1, 16)
-        running = sum(1 for t, _, _ in s.rows if t.status == "Downloading" or t.alive())
+        running = sum(1 for t in s.targets() if t.status == "Downloading" or t.alive())
         down = queued = 0; total = 0.0
         for t, _, card in s.rows:
             if t.status == "Queued" and not t.alive() and running < cap:
@@ -998,7 +1028,7 @@ class Main(QWidget):
     def quit_app(s):
         s._quitting = True
         s.save()                                                      # active items resume on next launch
-        for t, _, _ in s.rows: t.pause()
+        for t in s.rows: t.pause()
         try: E.settings["geometry"] = bytes(s.saveGeometry().toBase64()).decode()
         except Exception: pass
         E.save_settings()
