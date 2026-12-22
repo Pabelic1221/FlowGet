@@ -451,6 +451,31 @@ class PlaylistDialog(QDialog):
         return out
 
 
+class FramelessResizeGrip(QWidget):
+    """A transparent Windows resize handle for frameless window edges and corners."""
+    def __init__(s, window, hit, cursor, size=12):
+        super().__init__(window)
+        s.window = window
+        s.hit = hit
+        s.setCursor(cursor)
+        s.setMouseTracking(True)
+        s.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+        s.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, False)
+
+    def mousePressEvent(s, e):
+        if e.button() == Qt.MouseButton.LeftButton and sys.platform == "win32":
+            try:
+                hwnd = int(s.window.winId())
+                user32 = ctypes.windll.user32
+                user32.ReleaseCapture()
+                user32.SendMessageW(hwnd, 0x00A1, s.hit, 0)
+                e.accept()
+                return
+            except Exception:
+                pass
+        super().mousePressEvent(e)
+
+
 class Main(QWidget):
     sig_msg = Signal(str)
     sig_components = Signal(list)
@@ -464,6 +489,25 @@ class Main(QWidget):
         s._frameless = sys.platform == "win32"
         if s._frameless:
             s.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
+        s.setWindowTitle(f"{E.APP_NAME} {E.VERSION}"); s.resize(1020, 720); s.setMinimumSize(640, 480)
+        s.setAcceptDrops(True); s.setMouseTracking(True)
+        s._resize_grips = {}
+        if s._frameless:
+            grip_defs = (
+                ("left", 10, Qt.CursorShape.SizeHorCursor),
+                ("right", 11, Qt.CursorShape.SizeHorCursor),
+                ("top", 12, Qt.CursorShape.SizeVerCursor),
+                ("bottom", 15, Qt.CursorShape.SizeVerCursor),
+                ("top_left", 13, Qt.CursorShape.SizeFDiagCursor),
+                ("top_right", 14, Qt.CursorShape.SizeBDiagCursor),
+                ("bottom_left", 16, Qt.CursorShape.SizeBDiagCursor),
+                ("bottom_right", 17, Qt.CursorShape.SizeFDiagCursor),
+            )
+            for name, hit, cursor in grip_defs:
+                grip = FramelessResizeGrip(s, hit, cursor)
+                grip.raise_()
+                s._resize_grips[name] = grip
+
         s.setWindowTitle(f"{E.APP_NAME} {E.VERSION}"); s.resize(1020, 720); s.setMinimumSize(640, 480)
         s.setAcceptDrops(True); s.setMouseTracking(True)
         if E.settings.get("geometry"):
@@ -638,6 +682,9 @@ class Main(QWidget):
         s.maximize_btn.setText("\u2750" if maximized else "\u25a1")
         s.maximize_btn.setToolTip("Restore" if maximized else "Maximize")
         s.maximize_btn.setAccessibleName("Restore window" if maximized else "Maximize window")
+        if hasattr(s, "_resize_grips"):
+            for grip in s._resize_grips.values():
+                grip.setVisible(not maximized)
 
     def toggle_maximized(s):
         s.showNormal() if s.isMaximized() else s.showMaximized()
@@ -650,6 +697,24 @@ class Main(QWidget):
 
     def resizeEvent(s, e):
         super().resizeEvent(e)
+        if hasattr(s, "_resize_grips"):
+            w, h = s.width(), s.height()
+            z = 12
+            positions = {
+                "left": (0, z, z, h - z * 2),
+                "right": (w - z, z, z, h - z * 2),
+                "top": (z, 0, w - z * 2, z),
+                "bottom": (z, h - z, w - z * 2, z),
+                "top_left": (0, 0, z, z),
+                "top_right": (w - z, 0, z, z),
+                "bottom_left": (0, h - z, z, z),
+                "bottom_right": (w - z, h - z, z, z),
+            }
+            for name, rect in positions.items():
+                grip = s._resize_grips.get(name)
+                if grip:
+                    grip.setGeometry(*rect)
+                    grip.raise_()
         if hasattr(s, "status"):
             s._elide_status()
         if hasattr(s, "rows"):
@@ -1064,6 +1129,7 @@ class Main(QWidget):
                 subprocess.Popen([p, "/SILENT", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"], creationflags=E.NOWIN, env=E.clean_env())
                 s.sig_quit.emit()
             except Exception as e:
+               
                 s.sig_msg.emit(f"Update failed: {e}")
         threading.Thread(target=work, daemon=True).start()
 
@@ -1091,6 +1157,7 @@ class Main(QWidget):
 
 
 def install_excepthook(get_window):
+   
     """Log unexpected errors instead of failing silently, and tell the user."""
     def hook(et, ev, tb):
         E.log.error("Unhandled exception", exc_info=(et, ev, tb))
