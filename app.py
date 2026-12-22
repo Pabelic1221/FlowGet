@@ -465,7 +465,7 @@ class Main(QWidget):
         if s._frameless:
             s.setWindowFlag(Qt.WindowType.FramelessWindowHint, True)
         s.setWindowTitle(f"{E.APP_NAME} {E.VERSION}"); s.resize(1020, 720); s.setMinimumSize(640, 480)
-        s.setAcceptDrops(True)
+        s.setAcceptDrops(True); s.setMouseTracking(True)
         if E.settings.get("geometry"):
             try: s.restoreGeometry(QByteArray.fromBase64(E.settings["geometry"].encode()))
             except Exception: pass
@@ -683,24 +683,70 @@ class Main(QWidget):
         return super().nativeEvent(event_type, message)
 
     def _hit_test(s):
-        """Resize borders and drag area. Uses Qt's own cursor position, so display scaling (125%, 150%...) is correct."""
+        """Resize borders and drag area. Uses Qt's own cursor position, so display scaling is handled correctly."""
         pos = s.mapFromGlobal(QCursor.pos())
-        if not s.isMaximized():
-            left, right = pos.x() < 8, pos.x() >= s.width() - 8
-            top, bottom = pos.y() < 8, pos.y() >= s.height() - 8
-            if top and left: return 13                                  # HTTOPLEFT
-            if top and right: return 14                                 # HTTOPRIGHT
-            if bottom and left: return 16                               # HTBOTTOMLEFT
-            if bottom and right: return 17                              # HTBOTTOMRIGHT
-            if left: return 10                                          # HTLEFT
-            if right: return 11                                         # HTRIGHT
-            if top: return 12                                           # HTTOP
-            if bottom: return 15                                        # HTBOTTOM
+        hit, _, _ = s._resize_geometry(pos)
+        if hit:
+            return hit
         title_pos = s.titlebar.mapFrom(s, pos)
         if s.titlebar.rect().contains(title_pos):
             if not any(b.geometry().contains(title_pos) for b in (s.minimize_btn, s.maximize_btn, s.close_btn)):
                 return 2                                                # HTCAPTION: drag, double-click maximizes
         return 0
+
+    def _resize_geometry(s, pos):
+        """Return (edge hit-test value, Qt edges, resize cursor) for a client position."""
+        if s.isMaximized() or not s._frameless:
+            return 0, None, Qt.CursorShape.ArrowCursor
+        border = 8
+        left = pos.x() < border
+        right = pos.x() >= s.width() - border
+        top = pos.y() < border
+        bottom = pos.y() >= s.height() - border
+        edges = Qt.Edge(0)
+        hit = 0
+        cursor = Qt.CursorShape.ArrowCursor
+        if top and left:
+            hit, edges, cursor = 13, Qt.Edge.TopEdge | Qt.Edge.LeftEdge, Qt.CursorShape.SizeFDiagCursor
+        elif top and right:
+            hit, edges, cursor = 14, Qt.Edge.TopEdge | Qt.Edge.RightEdge, Qt.CursorShape.SizeBDiagCursor
+        elif bottom and left:
+            hit, edges, cursor = 16, Qt.Edge.BottomEdge | Qt.Edge.LeftEdge, Qt.CursorShape.SizeBDiagCursor
+        elif bottom and right:
+            hit, edges, cursor = 17, Qt.Edge.BottomEdge | Qt.Edge.RightEdge, Qt.CursorShape.SizeFDiagCursor
+        elif left:
+            hit, edges, cursor = 10, Qt.Edge.LeftEdge, Qt.CursorShape.SizeHorCursor
+        elif right:
+            hit, edges, cursor = 11, Qt.Edge.RightEdge, Qt.CursorShape.SizeHorCursor
+        elif top:
+            hit, edges, cursor = 12, Qt.Edge.TopEdge, Qt.CursorShape.SizeVerCursor
+        elif bottom:
+            hit, edges, cursor = 15, Qt.Edge.BottomEdge, Qt.CursorShape.SizeVerCursor
+        return hit, edges, cursor
+
+    def mouseMoveEvent(s, e):
+        if s._frameless:
+            pos = e.position().toPoint()
+            _, _, cursor = s._resize_geometry(pos)
+            s.setCursor(cursor)
+        super().mouseMoveEvent(e)
+
+    def mousePressEvent(s, e):
+        if s._frameless and e.button() == Qt.MouseButton.LeftButton:
+            pos = e.position().toPoint()
+            _, edges, _ = s._resize_geometry(pos)
+            if edges:
+                handle = s.windowHandle()
+                if handle:
+                    handle.startSystemResize(edges)
+                    e.accept()
+                    return
+        super().mousePressEvent(e)
+
+    def leaveEvent(s, e):
+        if s._frameless:
+            s.unsetCursor()
+        super().leaveEvent(e)
 
     # ---- drag & drop of links onto the window
     def dragEnterEvent(s, e):
